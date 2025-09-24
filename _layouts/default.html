@@ -11,7 +11,7 @@
     <!--[if lt IE 9]>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html5shiv/3.7.3/html5shiv.min.js"></script>
     <![endif]-->
-    {% include head-custom.html %}
+    {% include google-analytics.html %}
     <style>
       /* Global styles for proper centering */
       html, body {
@@ -269,6 +269,48 @@
     </div>
     <script src="{{ "/assets/js/scale.fix.js" | relative_url }}"></script>
     <script>
+      // Enhanced navigation tracking to prevent GA event cancellation
+      function initializeNavigationTracking() {
+        // Only proceed if gtag is available
+        if (typeof gtag === 'undefined') {
+          console.warn('Google Analytics not loaded');
+          return;
+        }
+
+        // Track all internal navigation links
+        document.querySelectorAll('a[href^="/defra-ai-sdlc/"]').forEach(link => {
+          link.addEventListener('click', function(event) {
+            const href = this.getAttribute('href');
+
+            if (href && href.startsWith('/defra-ai-sdlc/')) {
+              // Prevent default navigation temporarily
+              event.preventDefault();
+
+              const linkElement = this;
+
+              // Send GA event with callback to ensure completion before navigation
+              gtag('event', 'page_view', {
+                page_title: this.textContent.trim() || 'Navigation Link',
+                page_location: window.location.origin + href,
+                page_path: href,
+                transport_type: 'beacon',
+                event_callback: function() {
+                  // Navigate after GA event is sent
+                  window.location.href = href;
+                }
+              });
+
+              // Fallback navigation in case callback doesn't fire (max 150ms delay)
+              setTimeout(function() {
+                window.location.href = href;
+              }, 150);
+            }
+          });
+        });
+
+        console.log('Navigation tracking initialized for', document.querySelectorAll('a[href^="/defra-ai-sdlc/"]').length, 'internal links');
+      }
+
       // Dark mode toggle functionality
       const themeToggle = document.querySelector('.theme-toggle-checkbox');
       const html = document.documentElement;
@@ -304,45 +346,49 @@
           setTheme(e.matches ? 'dark' : 'light');
         }
       });
-    </script>
 
-    <script>
-      document.addEventListener('DOMContentLoaded', (event) => {
-        // Find all pre elements (common container for code blocks)
+      function initializeCopyButtons() {
         const codeBlocks = document.querySelectorAll('pre');
 
         codeBlocks.forEach(codeBlock => {
-          // Create the copy button
           const copyButton = document.createElement('button');
           copyButton.className = 'copy-code-button';
           copyButton.textContent = 'Copy';
 
-          // Append the button to the pre element
           codeBlock.appendChild(copyButton);
 
-          // Add click event listener
           copyButton.addEventListener('click', () => {
-            // Find the code element within the pre element
             const codeElement = codeBlock.querySelector('code');
             const codeToCopy = codeElement ? codeElement.innerText : codeBlock.innerText;
 
             navigator.clipboard.writeText(codeToCopy).then(() => {
-              // Success feedback
               copyButton.textContent = 'Copied!';
               setTimeout(() => {
-                copyButton.textContent = 'Copy'; // Reset button text
-              }, 2000); // Reset after 2 seconds
+                copyButton.textContent = 'Copy';
+              }, 2000);
             }).catch(err => {
               console.error('Failed to copy code: ', err);
-              copyButton.textContent = 'Error'; // Indicate failure
+              copyButton.textContent = 'Error';
                setTimeout(() => {
-                copyButton.textContent = 'Copy'; // Reset button text
+                copyButton.textContent = 'Copy';
               }, 2000);
             });
           });
         });
+      }
+
+      // Initialize everything when the page is ready
+      document.addEventListener('DOMContentLoaded', function() {
+        initializeCopyButtons();
+        initializeNavigationTracking();
       });
+
+      // Also initialize navigation tracking if the page is already loaded
+      if (document.readyState !== 'loading') {
+        initializeNavigationTracking();
+      }
     </script>
 
   </body>
-</html> 
+</html>
+
